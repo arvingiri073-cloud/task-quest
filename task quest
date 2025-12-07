@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TaskQuest</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="navbar">
+    <button onclick="showScreen('dashboard')">Dashboard</button>
+    <button onclick="showScreen('tasks')">Tasks</button>
+    <button onclick="showScreen('avatar')">Avatar</button>
+    <button onclick="showScreen('shop')">Shop</button>
+</div>
+
+<!-- ---------------- DASHBOARD ---------------- -->
+<div id="dashboard" class="screen">
+    <h1>TaskQuest</h1>
+
+    <div id="player-card">
+        <img id="avatar-img" src="avatar/base.png">
+
+        <div>
+            <h2 id="player-level"></h2>
+            <div class="bar">
+                <div id="xp-bar"></div>
+            </div>
+            <p id="player-rank"></p>
+            <p>Gold: <span id="player-gold"></span></p>
+        </div>
+    </div>
+
+    <h2>Your Tasks Today</h2>
+    <div id="task-list"></div>
+
+    <button onclick="openTaskCreator()">+ New Task</button>
+</div>
+
+
+<!-- ---------------- TASK SCREEN ---------------- -->
+<div id="tasks" class="screen hidden">
+    <h1>Create Tasks</h1>
+
+    <div class="tabs">
+        <button onclick="switchTaskTab('ai')">AI Task Generator</button>
+        <button onclick="switchTaskTab('manual')">Create Manually</button>
+    </div>
+
+    <div id="task-ai" class="task-tab">
+        <h3>AI Generator</h3>
+        <input id="ai-input" placeholder="Eg: fitness, study, cleaning">
+        <button onclick="generateAITask()">Generate</button>
+
+        <div id="ai-output"></div>
+    </div>
+
+    <div id="task-manual" class="task-tab hidden">
+        <h3>Create Your Own Task</h3>
+        <input id="manual-title" placeholder="Task name">
+        <textarea id="manual-desc" placeholder="Description"></textarea>
+
+        <select id="manual-difficulty">
+            <option>Easy</option>
+            <option>Medium</option>
+            <option>Hard</option>
+        </select>
+
+        <button onclick="createManualTask()">Add Task</button>
+    </div>
+</div>
+
+
+<!-- ---------------- AVATAR CUSTOMIZER ---------------- -->
+<div id="avatar" class="screen hidden">
+    <h1>Avatar</h1>
+
+    <img id="avatar-preview" src="avatar/base.png">
+
+    <h3>Choose Clothing</h3>
+    <div id="clothing-options"></div>
+</div>
+
+
+<!-- ---------------- SHOP ---------------- -->
+<div id="shop" class="screen hidden">
+    <h1>Clothing Shop</h1>
+
+    <div id="shop-items"></div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #4b1ccf, #7628ff);
+    color: white;
+    margin: 0;
+    text-align: center;
+}
+
+#navbar {
+    display: flex;
+    background: rgba(0,0,0,0.3);
+    padding: 10px;
+    justify-content: center;
+    gap: 20px;
+}
+
+#navbar button {
+    background: #222;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+}
+
+.screen {
+    padding: 20px;
+}
+
+.hidden {
+    display: none;
+}
+
+#player-card {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 30px;
+}
+
+#player-card img {
+    width: 120px;
+}
+
+.bar {
+    width: 200px;
+    background: #333;
+    border-radius: 10px;
+    height: 20px;
+}
+
+#xp-bar {
+    background: #00ff90;
+    width: 0%;
+    height: 100%;
+    border-radius: 10px;
+}
+
+#task-list .task {
+    background: rgba(0,0,0,0.3);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+}
+
+button {
+    cursor: pointer;
+}
+// ---------------- PLAYER DATA ----------------
+let player = {
+    xp: 0,
+    level: 1,
+    gold: 0,
+    avatar: "base.png",
+    clothes: [],
+    tasks: []
+};
+
+// Load saved data
+if (localStorage.playerData) {
+    player = JSON.parse(localStorage.playerData);
+}
+
+function save() {
+    localStorage.playerData = JSON.stringify(player);
+}
+
+// ---------------- UI NAV ----------------
+function showScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.add("hidden"));
+    document.getElementById(id).classList.remove("hidden");
+    updateUI();
+}
+
+// ---------------- UPDATE UI ----------------
+function updateUI() {
+    document.getElementById("player-level").textContent = "Level " + player.level;
+    document.getElementById("player-gold").textContent = player.gold;
+    document.getElementById("player-rank").textContent = getRank();
+
+    document.getElementById("xp-bar").style.width = (player.xp / xpToNext()) * 100 + "%";
+
+    renderTasks();
+    renderShop();
+}
+
+// ---------------- XP + LEVEL ----------------
+function xpToNext() {
+    return 100 + (player.level - 1) * 50;
+}
+
+function addXP(amount) {
+    player.xp += amount;
+    while (player.xp >= xpToNext()) {
+        player.xp -= xpToNext();
+        player.level++;
+        player.gold += 20;
+    }
+    save();
+    updateUI();
+}
+
+// ---------------- TASKS ----------------
+function renderTasks() {
+    let container = document.getElementById("task-list");
+    container.innerHTML = "";
+
+    player.tasks.forEach((t, i) => {
+        let div = document.createElement("div");
+        div.className = "task";
+        div.innerHTML = `
+            <h3>${t.title}</h3>
+            <p>${t.desc}</p>
+            <p><b>${t.diff}</b> — XP: ${t.xp} — Gold: ${t.gold}</p>
+            <button onclick="completeTask(${i})">Complete</button>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function completeTask(i) {
+    let t = player.tasks[i];
+    addXP(t.xp);
+    player.gold += t.gold;
+    player.tasks.splice(i, 1);
+    save();
+    updateUI();
+}
+
+// ---------------- MANUAL TASK CREATION ----------------
+function createManualTask() {
+    let diff = document.getElementById("manual-difficulty").value;
+
+    let xp = diff === "Easy" ? 20 : diff === "Medium" ? 40 : 70;
+    let gold = diff === "Easy" ? 5 : diff === "Medium" ? 8 : 15;
+
+    player.tasks.push({
+        title: document.getElementById("manual-title").value,
+        desc: document.getElementById("manual-desc").value,
+        diff,
+        xp,
+        gold
+    });
+
+    save();
+    alert("Task added!");
+    updateUI();
+}
+
+// ---------------- AI TASK GENERATOR ----------------
+function generateAITask() {
+    let topic = document.getElementById("ai-input").value.toLowerCase();
+    let output = document.getElementById("ai-output");
+
+    let options = {
+        fitness: "Do 20 pushups",
+        study: "Study for 15 minutes",
+        cleaning: "Clean your room for 10 minutes",
+        creativity: "Draw something for 5 minutes"
+    };
+
+    let title = options[topic] || "Do a simple productive task";
+
+    player.tasks.push({
+        title,
+        desc: "AI suggested task",
+        diff: "Easy",
+        xp: 20,
+        gold: 5
+    });
+
+    save();
+    output.textContent = "AI added a task: " + title;
+    updateUI();
+}
+
+// ---------------- RANKS ----------------
+function getRank() {
+    if (player.level < 10) return "Bronze";
+    if (player.level < 20) return "Silver";
+    if (player.level < 30) return "Gold";
+    if (player.level < 40) return "Platinum";
+    if (player.level < 50) return "Diamond";
+    return "Legend";
+}
+
+// ---------------- SHOP ----------------
+let shopItems = [
+    {name: "Blue Hoodie", file: "hoodie.png", price: 30},
+    {name: "Red Shirt", file: "redshirt.png", price: 20},
+    {name: "Cap", file: "cap.png", price: 15}
+];
+
+function renderShop() {
+    let div = document.getElementById("shop-items");
+    div.innerHTML = "";
+
+    shopItems.forEach((item, i) => {
+        let box = document.createElement("div");
+        box.innerHTML = `
+            <p>${item.name} - ${item.price} gold</p>
+            <button onclick="buyItem(${i})">Buy</button>
+        `;
+        div.appendChild(box);
+    });
+}
+
+function buyItem(i) {
+    let item = shopItems[i];
+    if (player.gold < item.price) return alert("Not enough gold!");
+
+    player.gold -= item.price;
+    player.clothes.push(item.file);
+    save();
+    alert("Item purchased!");
+    updateUI();
+}
